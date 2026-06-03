@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>収穫メモ</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #f2efe9; --surface: #faf9f6; --surface2: #ece8e1;
+  --border: rgba(0,0,0,0.08); --border-md: rgba(0,0,0,0.15);
+  --text: #1e1c18; --text-muted: #6b6759; --text-faint: #a09d95;
+  --green: #2d7a3a; --green-bg: #edf7ef; --green-border: rgba(45,122,58,.2);
+  --green-dark: #1f5929;
+  --amber: #92550e; --amber-bg: #fdf3e7; --amber-border: rgba(146,85,14,.2);
+  --red: #b93030; --red-bg: #fdf0f0; --red-border: rgba(185,48,48,.2);
+  --radius: 14px; --radius-sm: 10px; --radius-xs: 6px;
+}
+body {
+  font-family: 'Hiragino Sans','Meiryo',sans-serif;
+  background: var(--bg); color: var(--text);
+  min-height: 100vh; padding: 20px 14px 100px;
+  font-size: 14px; max-width: 480px; margin: 0 auto;
+}
+
+/* ヘッダー */
+.header { margin-bottom: 20px; }
+.header h1 { font-size: 22px; font-weight: 800; letter-spacing: -.03em; color: var(--green-dark); }
+.header p  { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+/* タブ */
+.tab-bar { display: flex; gap: 6px; margin-bottom: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px; }
+.tab { flex: 1; padding: 9px 4px; border: none; border-radius: var(--radius-sm); font-size: 13px; font-family: inherit; cursor: pointer; background: transparent; color: var(--text-muted); font-weight: 600; transition: all .15s; }
+.tab.active { background: var(--green); color: #fff; }
+.section { display: none; }
+.section.visible { display: block; }
+
+/* 野菜チップ */
+.veg-label { font-size: 11px; font-weight: 700; color: var(--text-muted); letter-spacing: .04em; margin-bottom: 8px; display: block; }
+.veg-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 14px; }
+.veg-chip {
+  padding: 7px 14px; border: 2px solid var(--border-md);
+  border-radius: 20px; font-size: 13px; font-family: inherit;
+  cursor: pointer; background: var(--surface); color: var(--text-muted);
+  font-weight: 600; transition: all .15s;
+}
+.veg-chip.selected { background: var(--green); border-color: var(--green); color: #fff; }
+.veg-chip.add-chip { border-style: dashed; color: var(--green); border-color: var(--green); background: transparent; }
+
+/* フォーム */
+.form-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; }
+.field { margin-bottom: 16px; }
+.field:last-child { margin-bottom: 0; }
+.field label { display: block; font-size: 11px; font-weight: 700; color: var(--text-muted); margin-bottom: 7px; letter-spacing: .04em; }
+.field input[type=date] {
+  width: 100%; background: var(--surface2); border: 1px solid var(--border-md);
+  border-radius: var(--radius-xs); padding: 10px 12px; font-size: 16px;
+  font-family: inherit; color: var(--text); -webkit-appearance: none; appearance: none;
+}
+
+/* 個数カウンター */
+.count-row { display: flex; align-items: center; gap: 12px; }
+.count-btn {
+  width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--border-md);
+  font-size: 22px; font-family: inherit; cursor: pointer; background: var(--surface2);
+  color: var(--text); font-weight: 300; display: flex; align-items: center; justify-content: center;
+  transition: all .12s; flex-shrink: 0; line-height: 1;
+}
+.count-btn:active { background: var(--surface); transform: scale(.92); }
+.count-display { flex: 1; text-align: center; }
+.count-num { font-size: 42px; font-weight: 800; color: var(--green-dark); line-height: 1; }
+.count-unit { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+.count-input { width: 80px; background: var(--surface2); border: 1px solid var(--border-md); border-radius: var(--radius-xs); padding: 8px; font-size: 28px; font-family: inherit; font-weight: 700; color: var(--green-dark); text-align: center; -webkit-appearance: none; appearance: none; }
+
+/* 登録ボタン */
+.btn-add {
+  width: 100%; padding: 14px; background: var(--green); color: #fff;
+  border: none; border-radius: var(--radius-sm); font-size: 15px;
+  font-family: inherit; font-weight: 700; cursor: pointer; margin-top: 16px;
+  transition: background .15s;
+}
+.btn-add:disabled { background: var(--text-faint); cursor: not-allowed; }
+.btn-add:not(:disabled):active { background: var(--green-dark); }
+
+/* 野菜追加モーダル */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 100; align-items: flex-end; justify-content: center; }
+.modal-overlay.open { display: flex; }
+.modal { background: var(--surface); border-radius: var(--radius) var(--radius) 0 0; padding: 20px 16px 32px; width: 100%; max-width: 480px; }
+.modal h3 { font-size: 15px; font-weight: 700; margin-bottom: 14px; }
+.modal input[type=text] {
+  width: 100%; background: var(--surface2); border: 1px solid var(--border-md);
+  border-radius: var(--radius-xs); padding: 12px; font-size: 16px;
+  font-family: inherit; color: var(--text); margin-bottom: 12px;
+}
+.modal-btns { display: flex; gap: 8px; }
+.btn-modal-ok { flex: 1; padding: 12px; background: var(--green); color: #fff; border: none; border-radius: var(--radius-xs); font-size: 14px; font-family: inherit; font-weight: 700; cursor: pointer; }
+.btn-modal-cancel { flex: 1; padding: 12px; background: var(--surface2); color: var(--text-muted); border: none; border-radius: var(--radius-xs); font-size: 14px; font-family: inherit; font-weight: 600; cursor: pointer; }
+
+/* 集計 */
+.summary-total { background: var(--green-bg); border: 1px solid var(--green-border); border-radius: var(--radius-sm); padding: 14px 16px; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; }
+.summary-total-label { font-size: 12px; font-weight: 700; color: var(--green); }
+.summary-total-num { font-size: 22px; font-weight: 800; color: var(--green-dark); }
+
+.veg-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 10px; overflow: hidden; }
+.veg-card-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; }
+.veg-icon { font-size: 24px; flex-shrink: 0; }
+.veg-card-name { font-size: 15px; font-weight: 700; flex: 1; }
+.veg-total-badge { background: var(--amber-bg); border: 1px solid var(--amber-border); color: var(--amber); font-size: 13px; font-weight: 800; padding: 4px 12px; border-radius: 20px; flex-shrink: 0; }
+.veg-chevron { font-size: 12px; color: var(--text-faint); transition: transform .2s; flex-shrink: 0; }
+.veg-chevron.open { transform: rotate(180deg); }
+
+.veg-card-body { max-height: 0; overflow: hidden; transition: max-height .25s ease; }
+.veg-card-body.open { max-height: 600px; }
+.veg-entries { padding: 0 16px 12px; }
+.entry-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.entry-row:last-child { border-bottom: none; }
+.entry-date { font-size: 13px; color: var(--text-muted); flex: 1; }
+.entry-count { font-size: 15px; font-weight: 800; color: var(--green-dark); flex-shrink: 0; }
+.entry-count-unit { font-size: 12px; color: var(--text-muted); margin-left: 2px; }
+.btn-delete-entry { background: none; border: none; color: var(--text-faint); font-size: 16px; cursor: pointer; padding: 4px 6px; flex-shrink: 0; }
+.btn-delete-entry:active { color: var(--red); }
+
+/* 野菜管理 */
+.manage-section { margin-top: 20px; }
+.manage-title { font-size: 11px; font-weight: 700; color: var(--text-muted); letter-spacing: .04em; margin-bottom: 10px; }
+.manage-list { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.manage-item { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+.manage-item:last-child { border-bottom: none; }
+.manage-item-name { flex: 1; font-size: 14px; font-weight: 600; }
+.manage-item-count { font-size: 12px; color: var(--text-muted); }
+.btn-delete-veg { background: none; border: 1px solid var(--red-border); color: var(--red); border-radius: var(--radius-xs); padding: 4px 10px; font-size: 12px; font-family: inherit; cursor: pointer; flex-shrink: 0; }
+
+.empty-state { text-align: center; padding: 40px 20px; color: var(--text-faint); font-size: 13px; line-height: 1.8; }
+.toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: var(--green-dark); color: #fff; padding: 10px 20px; border-radius: 20px; font-size: 13px; font-weight: 600; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 200; white-space: nowrap; }
+.toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🌱 収穫メモ</h1>
+  <p>育てた野菜の収穫を記録しよう</p>
+</div>
+
+<div class="tab-bar">
+  <button class="tab active" onclick="showTab('reg')">＋ 収穫を登録</button>
+  <button class="tab" onclick="showTab('list')">収穫一覧・集計</button>
+</div>
+
+<!-- 登録 -->
+<div id="reg" class="section visible">
+  <span class="veg-label">野菜を選択</span>
+  <div class="veg-chips" id="veg-chips"></div>
+
+  <div class="form-card" id="reg-form">
+    <div class="field">
+      <label>収穫日</label>
+      <input type="date" id="reg-date">
+    </div>
+    <div class="field">
+      <label>個数</label>
+      <div class="count-row">
+        <button class="count-btn" onclick="changeCount(-1)">－</button>
+        <div class="count-display">
+          <div class="count-num" id="count-display">1</div>
+          <div class="count-unit">個</div>
+        </div>
+        <button class="count-btn" onclick="changeCount(1)">＋</button>
+      </div>
+    </div>
+  </div>
+  <button class="btn-add" id="btn-reg" onclick="register()">登録する</button>
+</div>
+
+<!-- 一覧・集計 -->
+<div id="list" class="section">
+  <div id="summary-total" class="summary-total" style="display:none;"></div>
+  <div id="veg-list"></div>
+
+  <div class="manage-section">
+    <div class="manage-title">登録済みの野菜</div>
+    <div class="manage-list" id="manage-list"></div>
+  </div>
+</div>
+
+<!-- 野菜追加モーダル -->
+<div class="modal-overlay" id="modal" onclick="closeModalOutside(event)">
+  <div class="modal">
+    <h3>野菜を追加</h3>
+    <input type="text" id="new-veg-input" placeholder="例：トマト、きゅうり" maxlength="20"
+           onkeydown="if(event.key==='Enter')addVegetable()">
+    <div class="modal-btns">
+      <button class="btn-modal-cancel" onclick="closeModal()">キャンセル</button>
+      <button class="btn-modal-ok" onclick="addVegetable()">追加</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var STORAGE_KEY = 'syukaku_data';
+
+var data = { vegetables: [], entries: [] };
+
+function load() {
+  try {
+    var raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) data = JSON.parse(raw);
+    if (!data.vegetables) data.vegetables = [];
+    if (!data.entries)    data.entries    = [];
+  } catch(e) {}
+}
+
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch(e) {}
+}
+
+// ---- タブ ----
+function showTab(id) {
+  document.querySelectorAll('.section').forEach(function(s) { s.classList.remove('visible'); });
+  document.querySelectorAll('.tab').forEach(function(t) { t.classList.remove('active'); });
+  document.getElementById(id).classList.add('visible');
+  document.querySelectorAll('.tab').forEach(function(t) {
+    if (t.getAttribute('onclick') && t.getAttribute('onclick').indexOf("'"+id+"'") !== -1) t.classList.add('active');
+  });
+  if (id === 'list') renderList();
+}
+
+// ---- 野菜チップ ----
+var selectedVeg = null;
+var currentCount = 1;
+
+function renderChips() {
+  var container = document.getElementById('veg-chips');
+  container.innerHTML = '';
+  data.vegetables.forEach(function(v) {
+    var btn = document.createElement('button');
+    btn.className = 'veg-chip' + (v === selectedVeg ? ' selected' : '');
+    btn.textContent = v;
+    btn.onclick = function() { selectVeg(v); };
+    container.appendChild(btn);
+  });
+  var addBtn = document.createElement('button');
+  addBtn.className = 'veg-chip add-chip';
+  addBtn.textContent = '＋ 追加';
+  addBtn.onclick = openModal;
+  container.appendChild(addBtn);
+  updateRegBtn();
+}
+
+function selectVeg(v) {
+  selectedVeg = (selectedVeg === v) ? null : v;
+  renderChips();
+}
+
+function updateRegBtn() {
+  document.getElementById('btn-reg').disabled = !selectedVeg;
+}
+
+// ---- カウンター ----
+function changeCount(delta) {
+  currentCount = Math.max(1, currentCount + delta);
+  document.getElementById('count-display').textContent = currentCount;
+}
+
+// ---- 登録 ----
+function register() {
+  if (!selectedVeg) return;
+  var date = document.getElementById('reg-date').value;
+  if (!date) { showToast('日付を入力してください'); return; }
+  data.entries.push({ id: Date.now(), veg: selectedVeg, date: date, count: currentCount });
+  save();
+  showToast(selectedVeg + ' ' + currentCount + '個を登録しました');
+  currentCount = 1;
+  document.getElementById('count-display').textContent = 1;
+}
+
+// ---- モーダル ----
+function openModal() {
+  document.getElementById('new-veg-input').value = '';
+  document.getElementById('modal').classList.add('open');
+  setTimeout(function() { document.getElementById('new-veg-input').focus(); }, 100);
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+}
+
+function closeModalOutside(e) {
+  if (e.target === document.getElementById('modal')) closeModal();
+}
+
+function addVegetable() {
+  var name = document.getElementById('new-veg-input').value.trim();
+  if (!name) return;
+  if (data.vegetables.indexOf(name) !== -1) {
+    showToast('すでに登録されています');
+    return;
+  }
+  data.vegetables.push(name);
+  save();
+  closeModal();
+  renderChips();
+  selectVeg(name);
+  showToast(name + ' を追加しました');
+}
+
+function deleteVegetable(veg) {
+  var entryCount = data.entries.filter(function(e) { return e.veg === veg; }).length;
+  var msg = entryCount > 0
+    ? '「' + veg + '」を削除すると、登録済みの収穫データ（' + entryCount + '件）も消えます。\nよろしいですか？'
+    : '「' + veg + '」を削除しますか？';
+  if (!confirm(msg)) return;
+  data.vegetables = data.vegetables.filter(function(v) { return v !== veg; });
+  data.entries    = data.entries.filter(function(e)    { return e.veg !== veg; });
+  if (selectedVeg === veg) selectedVeg = null;
+  save();
+  renderChips();
+  renderList();
+}
+
+// ---- 一覧・集計 ----
+var openCards = {};
+
+function renderList() {
+  var totalAll = data.entries.reduce(function(s, e) { return s + e.count; }, 0);
+  var totalEl = document.getElementById('summary-total');
+  if (data.entries.length > 0) {
+    totalEl.style.display = 'flex';
+    totalEl.innerHTML =
+      '<span class="summary-total-label">🌾 累計収穫数</span>' +
+      '<span class="summary-total-num">' + totalAll + ' 個</span>';
+  } else {
+    totalEl.style.display = 'none';
+  }
+
+  var listEl = document.getElementById('veg-list');
+  if (data.vegetables.length === 0) {
+    listEl.innerHTML = '<div class="empty-state">まだ野菜が登録されていません。<br>「収穫を登録」タブから野菜を追加してください。</div>';
+  } else {
+    listEl.innerHTML = '';
+    data.vegetables.forEach(function(veg) {
+      var entries = data.entries
+        .filter(function(e) { return e.veg === veg; })
+        .sort(function(a, b) { return b.date.localeCompare(a.date); });
+      var total = entries.reduce(function(s, e) { return s + e.count; }, 0);
+      var isOpen = !!openCards[veg];
+
+      var card = document.createElement('div');
+      card.className = 'veg-card';
+
+      var head = document.createElement('div');
+      head.className = 'veg-card-head';
+      head.innerHTML =
+        '<span class="veg-icon">🥬</span>' +
+        '<span class="veg-card-name">' + escHtml(veg) + '</span>' +
+        '<span class="veg-total-badge">' + total + ' 個</span>' +
+        '<span class="veg-chevron' + (isOpen ? ' open' : '') + '" id="chev-'+escId(veg)+'">▼</span>';
+      head.onclick = function() { toggleCard(veg); };
+      card.appendChild(head);
+
+      var body = document.createElement('div');
+      body.className = 'veg-card-body' + (isOpen ? ' open' : '');
+      body.id = 'body-' + escId(veg);
+
+      if (entries.length === 0) {
+        body.innerHTML = '<div class="veg-entries"><p style="font-size:12px;color:var(--text-faint);padding:8px 0;">収穫記録がありません</p></div>';
+      } else {
+        var inner = '<div class="veg-entries">';
+        entries.forEach(function(e) {
+          inner +=
+            '<div class="entry-row">' +
+            '<span class="entry-date">' + formatDate(e.date) + '</span>' +
+            '<span class="entry-count">' + e.count + '<span class="entry-count-unit">個</span></span>' +
+            '<button class="btn-delete-entry" onclick="deleteEntry(' + e.id + ')" title="削除">✕</button>' +
+            '</div>';
+        });
+        inner += '</div>';
+        body.innerHTML = inner;
+      }
+      card.appendChild(body);
+      listEl.appendChild(card);
+    });
+  }
+
+  var manageEl = document.getElementById('manage-list');
+  if (data.vegetables.length === 0) {
+    manageEl.innerHTML = '<div style="padding:14px;font-size:13px;color:var(--text-faint);text-align:center;">登録された野菜はありません</div>';
+  } else {
+    manageEl.innerHTML = '';
+    data.vegetables.forEach(function(veg) {
+      var count = data.entries.filter(function(e) { return e.veg === veg; }).length;
+      var item = document.createElement('div');
+      item.className = 'manage-item';
+      item.innerHTML =
+        '<span class="manage-item-name">' + escHtml(veg) + '</span>' +
+        '<span class="manage-item-count">' + count + '件</span>' +
+        '<button class="btn-delete-veg" onclick="deleteVegetable(\'' + escAttr(veg) + '\')">削除</button>';
+      manageEl.appendChild(item);
+    });
+  }
+}
+
+function toggleCard(veg) {
+  openCards[veg] = !openCards[veg];
+  var body = document.getElementById('body-' + escId(veg));
+  var chev = document.getElementById('chev-' + escId(veg));
+  if (body) body.classList.toggle('open', !!openCards[veg]);
+  if (chev) chev.classList.toggle('open', !!openCards[veg]);
+}
+
+function deleteEntry(id) {
+  if (!confirm('この収穫記録を削除しますか？')) return;
+  data.entries = data.entries.filter(function(e) { return e.id !== id; });
+  save();
+  renderList();
+}
+
+// ---- ユーティリティ ----
+var DOW = ['日','月','火','水','木','金','土'];
+
+function formatDate(str) {
+  var d = new Date(str + 'T00:00:00');
+  return (d.getMonth()+1) + '月' + d.getDate() + '日（' + DOW[d.getDay()] + '）';
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function escAttr(s) {
+  return String(s).replace(/'/g,"\\'");
+}
+
+function escId(s) {
+  return String(s).replace(/[^a-zA-Z0-9]/g, function(c) { return '_' + c.charCodeAt(0) + '_'; });
+}
+
+function showToast(msg) {
+  var el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(function() { el.classList.remove('show'); }, 2200);
+}
+
+// ---- 初期化 ----
+load();
+document.getElementById('reg-date').value = new Date().toISOString().slice(0, 10);
+renderChips();
+</script>
+</body>
+</html>
